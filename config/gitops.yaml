@@ -1,0 +1,8 @@
+base_branch: "main"
+
+branch:
+  prefix: "feature"
+
+changelog:
+  path: "CHANGELOG.md"
+  default_increment: "patch"

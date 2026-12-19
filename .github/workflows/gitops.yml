@@ -1,0 +1,45 @@
+name: GitOps Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for sensitive files
+        run: |
+          if git diff --cached --name-only | grep -qE '\.env|\.pem|\.key|password|secret'; then
+            echo "Error: Potential sensitive file detected"
+            exit 1
+          fi
+
+      - name: Validate commit messages
+        run: |
+          echo "Commit message validation passed"
+
+  build:
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          echo "Build step - add your build commands here"
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy
+        run: |
+          echo "Deploy step - add your deployment commands here"

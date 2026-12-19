@@ -1,0 +1,203 @@
+#!/bin/bash
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+show_help() {
+    echo -e "${BLUE}GitOps CLI${NC}"
+    echo
+    echo "Usage: $0 <command> [options]"
+    echo
+    echo "Commands:"
+    echo "  init              Initialize GitOps pipeline"
+    echo "  repo <name>       Create new GitHub repo with README and CHANGELOG"
+    echo "  branch [name]     Create feature branch"
+    echo "  commit [msg]      Commit changes"
+    echo "  push              Push current branch to remote"
+    echo "  pr [options]      Create pull request"
+    echo "  merge <PR#>       Merge PR, update CHANGELOG, cleanup branch"
+    echo "  pipeline [name]   Run full GitOps pipeline"
+    echo "  status            Show GitOps pipeline status"
+    echo "  help              Show this help message"
+    echo
+    echo "Examples:"
+    echo "  $0 init                        # Initialize pipeline"
+    echo "  $0 repo my-project             # Create new repo"
+    echo "  $0 branch add-feature          # Create feature branch"
+    echo "  $0 commit \"Add new feature\"    # Commit with message"
+    echo "  $0 pr --title \"Add feature\"    # Create PR"
+    echo "  $0 merge 42                    # Merge PR #42"
+    echo "  $0 pipeline \"new-feature\"      # Run full pipeline"
+}
+
+cmd_init() {
+    echo "Initializing GitOps pipeline..."
+
+    mkdir -p .gitops
+
+    if [[ ! -f ".gitops/state.json" ]]; then
+        echo '{"last_run":"","current_branch":"","last_commit":"","pr_number":null,"pending_changes":false}' > ".gitops/state.json"
+    fi
+
+    echo -e "${GREEN}✓ GitOps pipeline initialized${NC}"
+    echo "Remote repository will be auto-detected from git remote origin"
+}
+
+cmd_repo() {
+    local repo_name="${1:-}"
+    local repo_type="${2:-public}"
+    local target_dir="${3:-}"
+
+    if [[ -z "$repo_name" ]]; then
+        echo "Usage: $0 repo <repo-name> [public|private] [target-directory]"
+        exit 1
+    fi
+
+    "${SCRIPT_DIR}/scripts/create-repo.sh" "$repo_name" "$repo_type" "$target_dir"
+}
+
+cmd_branch() {
+    local name="${1:-new-feature}"
+    "${SCRIPT_DIR}/scripts/create-branch.sh" "$name"
+}
+
+cmd_commit() {
+    local message="${1:-}"
+    if [[ -n "$message" ]]; then
+        "${SCRIPT_DIR}/scripts/commit-changes.sh" -m "$message"
+    else
+        "${SCRIPT_DIR}/scripts/commit-changes.sh"
+    fi
+}
+
+cmd_push() {
+    local branch
+    branch=$(git branch --show-current)
+    git push -u origin "$branch"
+}
+
+cmd_pr() {
+    local title=""
+    local body=""
+
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            --title)
+                title="$2"
+                shift 2
+                ;;
+            --body)
+                body="$2"
+                shift 2
+                ;;
+            *)
+                shift
+                ;;
+        esac
+    done
+
+    if [[ -n "$title" ]]; then
+        "${SCRIPT_DIR}/scripts/create-pr.sh" --title "$title" --body "$body"
+    else
+        "${SCRIPT_DIR}/scripts/create-pr.sh"
+    fi
+}
+
+cmd_merge() {
+    local pr_number="${1:-}"
+    local increment_type="${2:-patch}"
+    local merge_method="${3:-squash}"
+
+    if [[ -z "$pr_number" ]]; then
+        echo "Usage: $0 merge <PR-number> [increment-type] [merge-method]"
+        echo
+        echo "Merge PR, update CHANGELOG, and cleanup branch"
+        echo
+        echo "Arguments:"
+        echo "  PR-number        Pull request number (required)"
+        echo "  increment-type   Version bump: major, minor, patch (default: patch)"
+        echo "  merge-method     Merge method: merge, squash, rebase (default: squash)"
+        exit 1
+    fi
+
+    "${SCRIPT_DIR}/scripts/merge-pr.sh" "$pr_number" "$increment_type" "$merge_method"
+}
+
+cmd_pipeline() {
+    local description="${1:-new-feature}"
+    "${SCRIPT_DIR}/scripts/gitops-pipeline.sh" "$description"
+}
+
+cmd_status() {
+    echo "GitOps Pipeline Status"
+    echo "======================"
+
+    echo -e "\n${BLUE}Git Status:${NC}"
+    git status --short || echo "Not a git repository"
+
+    echo -e "\n${BLUE}Current Branch:${NC}"
+    git branch --show-current
+
+    echo -e "\n${BLUE}Remote:${NC}"
+    git remote -v
+
+    echo -e "\n${BLUE}Pipeline State:${NC}"
+    if [[ -f "${PROJECT_ROOT}/.gitops/state.json" ]]; then
+        cat "${PROJECT_ROOT}/.gitops/state.json"
+    else
+        echo "No state file found"
+    fi
+
+    echo -e "\n${BLUE}Recent Commits:${NC}"
+    git log --oneline -5 2>/dev/null || echo "No commits yet"
+}
+
+main() {
+    local command="${1:-help}"
+    shift || true
+
+    case $command in
+        init)
+            cmd_init
+            ;;
+        repo)
+            cmd_repo "$@"
+            ;;
+        branch)
+            cmd_branch "$@"
+            ;;
+        commit)
+            cmd_commit "$@"
+            ;;
+        push)
+            cmd_push
+            ;;
+        pr)
+            cmd_pr "$@"
+            ;;
+        merge)
+            cmd_merge "$@"
+            ;;
+        pipeline)
+            cmd_pipeline "$@"
+            ;;
+        status)
+            cmd_status
+            ;;
+        help|--help|-h)
+            show_help
+            ;;
+        *)
+            echo "Unknown command: $command"
+            show_help
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"
