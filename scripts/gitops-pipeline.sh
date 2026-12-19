@@ -201,6 +201,21 @@ create_pull_request() {
     log_info "Created PR: $pr_url"
 }
 
+cleanup_after_pipeline() {
+    local base_branch
+    base_branch=$(get_base_branch)
+
+    log_step "Returning to $base_branch branch"
+    git checkout "$base_branch" 2>/dev/null || {
+        log_warn "Could not checkout $base_branch, staying on current branch"
+        return 0
+    }
+
+    log_info "Discarding uncommitted state file changes"
+    git restore --staged .gitops/state.json 2>/dev/null || true
+    git restore .gitops/state.json 2>/dev/null || true
+}
+
 main() {
     log_info "Starting GitOps Pipeline"
 
@@ -219,6 +234,8 @@ main() {
     update_state "pending_changes" "false"
 
     log_info "GitOps pipeline completed successfully"
+
+    cleanup_after_pipeline
 }
 
 main "$@"
