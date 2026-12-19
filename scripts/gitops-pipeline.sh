@@ -213,8 +213,12 @@ cleanup_after_pipeline() {
     if git checkout "$base_branch" 2>/dev/null; then
         log_info "Returned to $base_branch"
     else
-        log_warn "Could not checkout $base_branch, staying on current branch"
-        log_warn "Reason: uncommitted changes or branch does not exist"
+        log_warn "Could not checkout $base_branch due to uncommitted changes"
+        log_warn "Discarding all local changes and retrying"
+        git checkout --force "$base_branch" 2>/dev/null || {
+            log_warn "Could not checkout $base_branch, staying on current branch"
+            log_warn "Reason: branch does not exist or other error"
+        }
     fi
 }
 
