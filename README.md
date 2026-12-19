@@ -360,6 +360,54 @@ gitops repo my-project
 gitops repo my-project public ~/projects/new-name
 ```
 
+### Git Repository Not Initialized When Using `gitops repo`
+
+**Symptom:** After running `gitops repo <name>`, the remote repository is created on GitHub but local directory is not a git repository:
+```
+[STEP] Creating GitHub repository: username/repo-name
+✓ Created repository username/repo-name on github.com
+  https://github.com/username/repo-name
+[INFO] Created repository: https://github.com/username/repo-name
+# But local directory is NOT a git repo
+git status
+fatal: not a git repository
+```
+
+**Cause:** When running `gitops repo <name>` without specifying a target directory, the script creates the remote GitHub repository but does not automatically initialize the local directory as a git repository. The script expects either:
+1. A new directory name to clone into, OR
+2. An existing git repository with remote configured
+
+**Fix:** Initialize the current directory as a git repository and add the remote:
+```bash
+# Initialize git repository
+git init
+
+# Add remote (replace with your repo URL)
+git remote add origin git@github.com:username/repo.git
+
+# Create initial commit
+git add .
+git commit -m "chore: initial commit"
+
+# Push to remote
+git push -u origin main
+```
+
+**Alternative:** Use the updated script which now handles this case automatically:
+```bash
+# After creating repo, run these commands in your project directory
+git init
+git remote add origin git@github.com:alanpmullane/ai-gitops.git
+git add .
+git commit -m "chore: initial commit"
+git push -u origin main
+```
+
+**Prevention:** When setting up a new project with `gitops repo`, remember to:
+1. Run `git init` if the directory is not already a git repo
+2. Add the remote with `git remote add origin git@github.com:username/repo.git`
+3. Create an initial commit and push it
+
 ### CHANGELOG Version Not Updating
 
 **Symptom:** CHANGELOG.md not updated after merge
