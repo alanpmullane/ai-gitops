@@ -205,15 +205,17 @@ cleanup_after_pipeline() {
     local base_branch
     base_branch=$(get_base_branch)
 
-    log_step "Returning to $base_branch branch"
-    git checkout "$base_branch" 2>/dev/null || {
-        log_warn "Could not checkout $base_branch, staying on current branch"
-        return 0
-    }
-
     log_info "Discarding uncommitted state file changes"
     git restore --staged .gitops/state.json 2>/dev/null || true
     git restore .gitops/state.json 2>/dev/null || true
+
+    log_step "Returning to $base_branch branch"
+    if git checkout "$base_branch" 2>/dev/null; then
+        log_info "Returned to $base_branch"
+    else
+        log_warn "Could not checkout $base_branch, staying on current branch"
+        log_warn "Reason: uncommitted changes or branch does not exist"
+    fi
 }
 
 main() {
